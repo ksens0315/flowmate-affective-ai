@@ -153,10 +153,10 @@ export class AffectiveEngine {
         return {
           au1: 0.16,
           au4: 0.38 + jitter(0.03, 1),
-          au6: 0.08 + jitter(0.02, 2), // 눈가 근육 미활성
-          au12: 0.62 + jitter(0.04, 0), // 입꼬리만 올린 사회적 미소
+          au6: 0.04 + jitter(0.01, 2), // 눈가 근육 거의 미활성
+          au12: 0.66 + jitter(0.04, 0), // 과도하게 끌어올린 사회적 미소
           au15: 0.12,
-          fatigue: 0.42 + jitter(0.03, 3)
+          fatigue: 0.44 + jitter(0.03, 3)
         };
       case 'burnout':
         return {
@@ -183,8 +183,9 @@ export class AffectiveEngine {
   getSnapshot(forceFakeSmile = false) {
     const s = this.smooth;
     const isFakeSmile =
-      forceFakeSmile || (s.au12 > 0.34 && s.au6 < 0.16 && (s.au12 - s.au6) > 0.20);
-    const isDuchenne = s.duchenne > 0.32 && !isFakeSmile;
+      forceFakeSmile ||
+      (s.au12 > 0.55 && s.au6 < 0.08 && (s.au12 - s.au6) > 0.45 && (s.au4 > 0.15 || s.fatigue > 0.35));
+    const isDuchenne = (s.duchenne > 0.24 || s.au12 > 0.32) && !isFakeSmile;
 
     // 4사분면 및 Flow Channel 판정
     let quad = 'flow';
