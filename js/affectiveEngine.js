@@ -78,9 +78,13 @@ export class AffectiveEngine {
       fatigue: Math.max(0, raw.fatigue - this.baseline.fatigue * 0.5)
     };
 
-    // 뒤센 미소(AU6 + AU12 동시 활성) vs 사회적(억지) 미소 판별
-    const duchenneRaw = Math.min(d.au6, d.au12) * 0.65 + ((d.au6 + d.au12) / 2) * 0.35;
-    const isFakeSmile = d.au12 > 0.36 && d.au6 < 0.16 && (d.au12 - d.au6) > 0.22;
+    // [2차 튜닝] 자연 미소 인식 범위 확대 + 억지 미소 판정 조건 엄격화(긴장·피로 동반 시에만)
+    const duchenneRaw = Math.min(1, d.au12 * 0.55 + d.au6 * 0.30 + Math.min(d.au6, d.au12) * 0.25);
+    const isFakeSmile =
+      d.au12 > 0.55 &&
+      d.au6 < 0.08 &&
+      (d.au12 - d.au6) > 0.45 &&
+      (d.au4 > 0.15 || d.fatigue > 0.35);
 
     // 9주차 SAD_THRESHOLD 응용: 약한 부정 표정 오탐 방지
     const sadComposite = (d.au1 * 0.45 + d.au15 * 0.55);
@@ -89,14 +93,14 @@ export class AffectiveEngine {
 
     // Russell Valence (-1 ~ +1) & Arousal (-1 ~ +1) 매핑
     let valence =
-      (duchenneRaw * 1.15)
+      (duchenneRaw * 1.25)
       - (effectiveAu4 * 0.95)
       - (effectiveSad * 1.05)
-      - (d.fatigue * 0.35)
+      - (d.fatigue * 0.32)
       + 0.15;
 
-    // 억지 미소는 긍정 Valence를 할인
-    if (isFakeSmile) valence -= 0.28;
+    // 억지 미소는 긍정 Valence를 완만하게 할인
+    if (isFakeSmile) valence -= 0.18;
 
     const voiceBoost = Math.min(0.25, (this.smooth.voiceEnergy / 100) * 0.28);
     let arousal =

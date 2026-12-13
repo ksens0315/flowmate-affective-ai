@@ -111,13 +111,16 @@ export class VisionSensor {
 
     const au1 = map.browInnerUp || 0;
     const au4 = avg('browDownLeft', 'browDownRight');
-    const au6 = avg('cheekSquintLeft', 'cheekSquintRight');
     const au12 = avg('mouthSmileLeft', 'mouthSmileRight');
     const au15 = avg('mouthFrownLeft', 'mouthFrownRight');
     const blink = avg('eyeBlinkLeft', 'eyeBlinkRight');
     const squint = avg('eyeSquintLeft', 'eyeSquintRight');
+    const rawCheek = avg('cheekSquintLeft', 'cheekSquintRight');
+
+    // [2차 튜닝] MediaPipe cheekSquint 저감도 보완: 미소 동반 시 눈가 수축(eyeSquint)을 AU6에 일부 반영
+    const au6 = Math.min(1, rawCheek * 1.45 + (au12 > 0.25 ? squint * 0.45 : 0));
     const yawn = (map.jawOpen || 0) * 0.65;
-    const fatigue = Math.min(1, blink * 0.55 + squint * 0.35 + yawn * 0.45);
+    const fatigue = Math.min(1, blink * 0.55 + squint * 0.25 + yawn * 0.45);
 
     return { au1, au4, au6, au12, au15, fatigue };
   }
