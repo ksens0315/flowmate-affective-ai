@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>FlowMate · 학습·코딩 번아웃 케어 멀티모달 AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <!-- ===== 1. 시작 시 프라이버시 동의 및 윤리 면책 모달 ===== -->
+  <div class="modal-backdrop open" id="consentModal" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+    <div class="modal-card">
+      <div class="modal-eyebrow">Affective Ethics & On-Device Privacy</div>
+      <h2 class="modal-title" id="consentTitle">FlowMate 시작 전 안내 및 동의</h2>
+      <p class="modal-desc">
+        <strong>FlowMate</strong>는 야간 학습·코딩 중 누적되는 좌절과 번아웃을 조기에 감지해
+        최적의 몰입 상태(<strong>Flow Channel</strong>) 회복을 돕는 멀티모달 정서 케어 웹앱입니다.
+      </p>
+
+      <div class="ethics-grid">
+        <div class="ethics-box">
+          <strong>100% 온디바이스(On-Device) 영상 처리</strong>
+          <p>웹캠 원본 영상과 얼굴 이미지는 브라우저 메모리에서만 FACS 근육 수치로 변환 후 즉시 폐기되며, 외부 서버로 절대 전송·저장되지 않습니다.</p>
+        </div>
+        <div class="ethics-box">
+          <strong>비의료적 정서 보조 도구 고지 (Disclaimer)</strong>
+          <p>본 시스템은 학습 환경의 정서 환기를 돕는 교육·연구용 프로토타입이며, 전문 의료·임상 심리 진단이나 치료를 대체할 수 없습니다.</p>
+        </div>
+        <div class="ethics-box">
+          <strong>투명성과 사용자 통제권 (Affective UX)</strong>
+          <p>AI가 먼저 말을 걸거나 화면 톤을 바꿀 때 판단 근거를 투명하게 공개하며, 언제든 개입을 끄거나 세션 기록을 즉시 삭제할 수 있습니다.</p>
+        </div>
+      </div>
+
+      <label class="consent-check">
+        <input type="checkbox" id="consentCheckbox" checked />
+        <span>위 온디바이스 프라이버시 처리 방식과 비의료적 보조 도구 면책 사항을 이해하고 동의합니다.</span>
+      </label>
+
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="acceptConsentBtn" type="button">동의하고 FlowMate 시작하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 2. API 키 & 민감도 설정 모달 ===== -->
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-head-row">
+        <h2 class="modal-title" id="settingsTitle" style="margin:0;">연동 및 개입 민감도 설정</h2>
+        <button class="btn btn-ghost btn-sm" id="closeSettingsBtn" type="button">✕ 닫기</button>
+      </div>
+
+      <div class="setting-group">
+        <label class="setting-label" for="apiKeyInput">Google Gemini API Key (브라우저 세션에만 임시 보관)</label>
+        <div class="input-row">
+          <input type="password" id="apiKeyInput" class="text-input" placeholder="AIza... (미입력 시 내장 데모 엔진으로 동작)" autocomplete="off" />
+          <button class="btn btn-primary btn-sm" id="saveApiKeyBtn" type="button">저장</button>
+        </div>
+        <p class="setting-help">보안을 위해 코드에 API 키를 저장하지 않습니다. 키를 입력하면 <code>gemini-2.5-flash</code>와 실시간 연동되며, 비워 두어도 모든 기능을 시연할 수 있습니다.</p>
+      </div>
+
+      <div class="setting-group">
+        <div class="slider-head">
+          <label class="setting-label" for="dwellSlider">능동 개입 대기 시간 (Dwell-Time)</label>
+          <span class="badge-val" id="dwellValLabel">8초</span>
+        </div>
+        <input type="range" id="dwellSlider" min="4" max="20" step="2" value="8" />
+        <p class="setting-help">좌절(2사분면) 또는 피로(3사분면) 상태가 설정 시간 이상 지속될 때만 비간섭적으로 말을 겁니다.</p>
+      </div>
+
+      <div class="setting-group">
+        <div class="slider-head">
+          <label class="setting-label" for="sadThreshSlider">부정 표정 오탐 방지 임계값 (Baseline Threshold)</label>
+          <span class="badge-val" id="sadThreshLabel">0.25</span>
+        </div>
+        <input type="range" id="sadThreshSlider" min="0.10" max="0.50" step="0.05" value="0.25" />
+        <p class="setting-help">무표정이 슬픔·찌푸림으로 오인되는 현상을 줄이기 위한 기준선 민감도입니다.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 3. 메인 앱 쉘 (좌측 스터디 레일 + 우측 워크스페이스) ===== -->
+  <div class="app-shell">
+    <!-- 좌측 스터디 레일 -->
+    <aside class="study-rail" aria-label="주 메뉴 및 실시간 정서 요약">
+      <div class="brand-block">
+        <div class="brand-mark">FM</div>
+        <div>
+          <div class="brand-name">FlowMate</div>
+          <div class="brand-sub">Study Burnout Care AI</div>
+        </div>
+      </div>
+
+      <nav class="rail-nav" aria-label="워크스페이스 전환">
+        <button class="nav-btn active" type="button" data-tab="sensing">
+          <span class="nav-step">01</span>
+          <span class="nav-text">
+            <strong>라이브 센싱 · 플로우 맵</strong>
+            <small>FACS AU · 2D V-A · 마이크</small>
+          </span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="empathy">
+          <span class="nav-step">02</span>
+          <span class="nav-text">
+            <strong>불일치 감지 · 공감 랩</strong>
+            <small>3채널 대조 · Gemini 챗봇</small>
+          </span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="recovery">
+          <span class="nav-step">03</span>
+          <span class="nav-text">
+            <strong>회복 스튜디오 · 리포트</strong>
+            <small>맞춤 도구 4종 · 시계열 루프</small>
+          </span>
+        </button>
+      </nav>
+
+      <!-- 실시간 정서 요약 오브 -->
+      <div class="rail-status-card">
+        <div class="orb-row">
+          <div class="state-orb" id="railOrb" data-quad="flow"></div>
+          <div>
+            <div class="orb-label">현재 정서 상태</div>
+            <div class="orb-emotion" id="railEmotionLabel">안정적 몰입 (Flow)</div>
+          </div>
+        </div>
+        <div class="orb-metrics">
+          <span id="railQuadLabel">제4사분면 · 평온</span>
+          <span id="railVaLabel">V +0.20 / A -0.10</span>
+        </div>
+      </div>
+
+      <div class="rail-footer">
+        <div class="privacy-chip">
+          <span class="pulse-dot"></span>
+          <span>On-Device Vision · 영상 미전송</span>
+        </div>
+        <button class="btn btn-ghost btn-full" id="openXaiBtn" type="button">🔍 XAI 프롬프트 인스펙터</button>
+        <button class="btn btn-ghost btn-full" id="openSettingsBtn" type="button">⚙ API 키 · 민감도 설정</button>
+      </div>
+    </aside>
+
+    <!-- 우측 메인 컨텐츠 영역 -->
+    <div class="workspace-col">
+      <!-- 상단 컨텍스트 헤더 -->
+      <header class="top-header">
+        <div class="task-context">
+          <span class="context-tag">현재 학습 과제</span>
+          <input type="text" id="currentTaskInput" class="task-inline-input" value="감성컴퓨팅 기말 프로젝트 디버깅" aria-label="현재 학습 과제명" />
+        </div>
+
+        <div class="header-controls">
+          <div class="timer-pill" title="학습 세션 경과 시간">
+            <span id="sessionTimer">00:00</span>
+            <button class="mini-icon-btn" id="timerToggleBtn" type="button" title="타이머 시작/일시정지">▶</button>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="proactiveToggleBtn" type="button" data-active="true">🔔 능동 개입 ON</button>
+          <button class="btn btn-ghost btn-sm" id="themeToggleBtn" type="button">🌙 저자극 다크</button>
+          <button class="btn btn-ghost btn-sm danger-text" id="clearDataBtn" type="button" title="세션 기록 즉시 삭제">🗑 기록 삭제</button>
+        </div>
+      </header>
+
+      <!-- 비간섭적 능동 개입 토스트 (Affective UX 3원칙 반영) -->
+      <div class="proactive-toast" id="proactiveToast" role="status" aria-live="polite">
+        <div class="toast-body">
+          <div class="toast-badge" id="toastReason">능동 개입 · 미간 긴장(AU4) 지속 감지</div>
+          <p class="toast-msg" id="toastMsg">
+            잠시 막히는 구간이 있으신가요? 억지로 버티기보다 60초 호흡으로 긴장을 낮추거나 과제를 작게 나눠 볼까요?
+          </p>
+        </div>
+        <div class="toast-actions">
+          <button class="btn btn-primary btn-sm" id="toastAcceptBtn" type="button">회복 도구 열기</button>
+          <button class="btn btn-ghost btn-sm" id="toastSnoozeBtn" type="button">집중 중 (10분 미루기)</button>
+          <button class="btn btn-ghost btn-sm" id="toastDismissBtn" type="button">닫기</button>
+        </div>
+      </div>
+
+      <!-- ===== 워크스페이스 탭 1: 라이브 센싱 · 플로우 맵 ([화면 1]) ===== -->
+      <main class="ws-pane active" id="tab-sensing">
+        <div class="pane-grid-sensing">
+          <!-- 좌측: 웹캠 + 랜드마크 오버레이 + 마이크 파형 -->
+          <section class="panel cam-panel">
+            <div class="panel-head">
+              <div>
+                <h1 class="panel-title">실시간 안면 FACS 센싱 & 음성 에너지</h1>
+                <p class="panel-sub">MediaPipe 478 랜드마크 중 눈썹·눈가·입꼬리 핵심 근육과 마이크 파형을 온디바이스 분석합니다.</p>
+              </div>
+              <span class="status-pill" id="camStatusBadge">대기 중</span>
+            </div>
+
+            <div class="toolbar-row">
+              <button class="btn btn-primary btn-sm" id="startCamBtn" type="button">📷 웹캠 시작</button>
+              <button class="btn btn-ghost btn-sm" id="calibrateBtn" type="button">🎯 3초 기준선 보정</button>
+              <button class="btn btn-ghost btn-sm" id="micToggleBtn" type="button">🎙 마이크 센싱</button>
+              <select class="select-sm" id="simModeSelect" aria-label="테스트 시뮬레이션 모드">
+                <option value="live">실제 센서 모드</option>
+                <option value="flow">시뮬: 안정적 몰입 (Flow)</option>
+                <option value="frustration">시뮬: 코딩 좌절 (AU4 긴장)</option>
+                <option value="masked_smile">시뮬: 억지 미소 (AU6 결여)</option>
+                <option value="burnout">시뮬: 야간 번아웃 (피로·슬픔)</option>
+              </select>
+            </div>
+
+            <div class="video-stage">
+              <video id="webcamVideo" autoplay playsinline muted></video>
+              <canvas id="landmarkCanvas" width="640" height="480"></canvas>
+              <div class="stage-overlay-top">
+                <span class="hud-chip" id="fpsBadge">0 FPS</span>
+                <span class="hud-chip" id="calibBadge">기준선: 미보정</span>
+              </div>
+              <div class="stage-placeholder" id="camPlaceholder">
+                <strong>웹캠 시작</strong>을 눌러 실시간 표정 분석을 시작하거나,<br />
+                우측 상단에서 <strong>시뮬레이션 상태</strong>를 선택해 바로 테스트할 수 있습니다.
+              </div>
+            </div>
+
+            <!-- 마이크 실시간 Web Audio 파형 바 -->
+            <div class="audio-strip">
+              <div class="audio-meta">
+                <strong>청각 채널 (Web Audio)</strong>
+                <span id="audioEnergyLabel">마이크 꺼짐 · 음량 0 dB</span>
+                <span class="mini-tag" id="sighCountLabel">한숨/고강도 감지 0회</span>
+              </div>
+              <canvas id="audioWaveCanvas" width="520" height="54"></canvas>
+            </div>
+          </section>
+
+          <!-- 우측 스택: FACS AU 분석 + Russell 2D Flow 맵 -->
+          <div class="right-stack">
+            <!-- FACS AU 지표 패널 -->
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">FACS 근육(AU) & 미소 진정성</h2>
+                  <p class="panel-sub">기준선 대비 변화량(ΔAU)으로 뒤센 미소와 긴장·피로를 분리합니다.</p>
+                </div>
+                <span class="status-pill neutral" id="smileTypeBadge">중립 표정</span>
+              </div>
+
+              <div class="au-list">
+                <div class="au-row">
+                  <div class="au-label"><strong>AU 6+12</strong> 뒤센 미소 (진정성)</div>
+                  <div class="meter-track"><div class="meter-fill sage" id="duchenneBar" style="width: 18%;"></div></div>
+                  <div class="au-val" id="duchenneVal">0.18</div>
+                </div>
+                <div class="au-row">
+                  <div class="au-label"><strong>AU 4</strong> 눈썹 찌푸림 (혼란·좌절)</div>
+                  <div class="meter-track"><div class="meter-fill terra" id="au4Bar" style="width: 12%;"></div></div>
+                  <div class="au-val" id="au4Val">0.12</div>
+                </div>
+                <div class="au-row">
+                  <div class="au-label"><strong>AU 1+15</strong> 내측 눈썹·입꼬리 하강</div>
+                  <div class="meter-track"><div class="meter-fill slate" id="auSadBar" style="width: 10%;"></div></div>
+                  <div class="au-val" id="auSadVal">0.10</div>
+                </div>
+                <div class="au-row">
+                  <div class="au-label"><strong>Fatigue</strong> 눈 깜빡임·하품 피로도</div>
+                  <div class="meter-track"><div class="meter-fill amber" id="fatigueBar" style="width: 15%;"></div></div>
+                  <div class="au-val" id="fatigueVal">0.15</div>
+                </div>
+              </div>
+              <div class="au-footnote" id="auSubReadout">AU6(눈가): 0.14 · AU12(입꼬리): 0.20 · 미소 진정성 지수: 안정</div>
+            </section>
+
+            <!-- Russell 2D Valence-Arousal + Flow Channel -->
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">2D 정서 공간 & Flow Channel</h2>
+                  <p class="panel-sub">Russell Valence–Arousal 평면 위 학습 몰입 대역과 실시간 이동 궤적</p>
+                </div>
+                <span class="status-pill sage" id="vaFlowStatus">Flow 대역</span>
+              </div>
+
+              <div class="va-layout">
+                <canvas id="vaCanvas" width="340" height="270"></canvas>
+                <div class="va-stats">
+                  <div class="va-stat-box">
+                    <span>현재 구간</span>
+                    <strong id="vaQuadrantName">제4사분면 · 평온 몰입</strong>
+                  </div>
+                  <div class="va-stat-box">
+                    <span>Valence (긍정 ↔ 부정)</span>
+                    <strong id="vaValenceNum">+0.20</strong>
+                  </div>
+                  <div class="va-stat-box">
+                    <span>Arousal (각성 ↔ 이완)</span>
+                    <strong id="vaArousalNum">-0.10</strong>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+
+      <!-- ===== 워크스페이스 탭 2: 불일치 감지 · 공감 랩 ([화면 2]) ===== -->
+      <section class="ws-pane" id="tab-empathy">
+        <!-- 상단 3채널 정서 대조 모니터 -->
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">3채널 언어–비언어 정서 일치성 모니터</h2>
+              <p class="panel-sub">얼굴 표정(Vision), 음성 에너지(Audio), 텍스트·타이핑 리듬(Text)의 정서 방향을 실시간 대조합니다.</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="testIncongruenceBtn" type="button">⚡ 불일치 시나리오 체험</button>
+          </div>
+
+          <div class="channel-grid">
+            <div class="channel-card">
+              <span class="ch-tag">1. 비언어 · 안면 표정</span>
+              <strong id="chFaceVal">평온 (V +0.20)</strong>
+              <small id="chFaceDetail">AU4 0.12 · 뒤센 지수 정상</small>
+            </div>
+            <div class="channel-card">
+              <span class="ch-tag">2. 준언어 · 음성 에너지</span>
+              <strong id="chVoiceVal">안정 대역 (0 dB)</strong>
+              <small id="chVoiceDetail">마이크 대기 중</small>
+            </div>
+            <div class="channel-card">
+              <span class="ch-tag">3. 언어 · 텍스트 & 타이핑</span>
+              <strong id="chTextVal">입력 대기</strong>
+              <small id="typingFrictionBadge">백스페이스 수정 빈도: 안정</small>
+            </div>
+          </div>
+
+          <div class="incongruence-banner congruent" id="incongruenceBanner">
+            <strong id="incongruenceTitle">언어–비언어 정서 일치 (Congruent)</strong>
+            <span id="incongruenceDesc">현재 표정과 발화 텍스트의 정서 방향이 조화를 이루고 있습니다.</span>
+          </div>
+        </div>
+
+        <!-- 하단 FlowMate 능동 공감 챗봇 -->
+        <div class="panel chat-panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">FlowMate 심층 공감 챗봇</h2>
+              <p class="panel-sub">매 턴 실시간 감정 좌표와 불일치 유형을 동적 System Prompt에 주입해 응답 톤을 조절합니다.</p>
+            </div>
+            <div class="pill-group">
+              <span class="status-pill sage" id="aiToneBadge">톤: 간결한 몰입 지원</span>
+              <span class="status-pill neutral" id="llmModePill">내장 스마트 데모 모드</span>
+            </div>
+          </div>
+
+          <div class="chat-log" id="chatLog">
+            <div class="msg-row ai">
+              <div class="msg-avatar">FM</div>
+              <div class="msg-bubble">
+                <div class="msg-meta">FlowMate · 초기 안내</div>
+                <p>안녕하세요! 오늘 진행 중인 과제나 코딩에서 막히는 부분이 있으면 편하게 말씀해 주세요. 표정과 말의 결이 다를 때도 제가 부드럽게 먼저 챙겨드릴게요.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="quick-prompts">
+            <span class="quick-label">빠른 발화 테스트:</span>
+            <button class="quick-chip" type="button" data-msg="에러가 계속 나는데 뭐 괜찮아요, 그냥 밤새서 끝내면 되죠.">“에러가 계속 나는데 뭐 괜찮아요, 밤새면 되죠”</button>
+            <button class="quick-chip" type="button" data-msg="너무 피곤하고 머리가 멍해서 코드가 눈에 안 들어와요.">“너무 피곤하고 머리가 멍해요”</button>
+            <button class="quick-chip" type="button" data-msg="드디어 버그 원인 찾았어요! 해결돼서 속이 시원해요.">“드디어 버그 해결했어요!”</button>
+          </div>
+
+          <div class="chat-input-bar">
+            <button class="btn btn-ghost btn-sm" id="voiceInputBtn" type="button" title="음성으로 입력 (Web Speech API)">🎙 말하기</button>
+            <input type="text" id="chatInput" class="text-input" placeholder="지금 학습 상태나 기분을 입력해 보세요... (백스페이스 수정 리듬도 함께 분석됩니다)" />
+            <button class="btn btn-primary" id="sendChatBtn" type="button">전송</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 워크스페이스 탭 3: 회복 스튜디오 · 리포트 ([화면 3]) ===== -->
+      <section class="ws-pane" id="tab-recovery">
+        <!-- 상단: 학습·코딩 번아웃 전용 회복 도구 4종 -->
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">번아웃 정서 회복 스튜디오 (Affective Tools)</h2>
+              <p class="panel-sub">고각성 스트레스·눈 피로·과제 막힘에 맞춰 브라우저에서 즉시 실행되는 4가지 전환 도구입니다.</p>
+            </div>
+            <div class="tool-tabs" role="tablist">
+              <button class="tool-tab-btn active" type="button" data-tool="sound">🌧 사운드스케이프</button>
+              <button class="tool-tab-btn" type="button" data-tool="breath">🫁 박스 호흡 · 눈 이완</button>
+              <button class="tool-tab-btn" type="button" data-tool="split">🧩 5분 과제 분해기</button>
+              <button class="tool-tab-btn" type="button" data-tool="pomodoro">⏱ 적응형 휴식 처방</button>
+            </div>
+          </div>
+
+          <!-- 도구 1: Web Audio 실시간 사운드스케이프 -->
+          <div class="tool-pane active" id="tool-sound">
+            <div class="tool-split">
+              <div>
+                <h3 class="tool-title">Web Audio 실시간 합성 사운드</h3>
+                <p class="tool-desc">외부 음원 파일 없이 브라우저 오실레이터와 필터로 빗소리·브라운 노이즈·432Hz 안정음을 실시간 합성해 고각성 긴장(Arousal)을 낮춥니다.</p>
+                <div class="sound-options">
+                  <button class="chip-select active" type="button" data-sound="rain">빗소리 (Pink Noise)</button>
+                  <button class="chip-select" type="button" data-sound="brown">심야 서재 (Brown Noise)</button>
+                  <button class="chip-select" type="button" data-sound="drone">432Hz 이완 드론</button>
+                </div>
+                <div class="toolbar-row" style="margin-top:12px;">
+                  <button class="btn btn-primary btn-sm" id="soundToggleBtn" type="button">▶ 사운드 재생</button>
+                  <label class="vol-wrap">볼륨 <input type="range" id="soundVolSlider" min="0" max="100" value="35" /></label>
+                </div>
+              </div>
+              <canvas id="soundCanvas" width="460" height="150"></canvas>
+            </div>
+          </div>
+
+          <!-- 도구 2: 4-4-4-4 박스 호흡 & 20-20-20 눈 이완 -->
+          <div class="tool-pane" id="tool-breath">
+            <div class="tool-split">
+              <div>
+                <h3 class="tool-title">4-4-4-4 박스 호흡 & 20-20-20 안구 이완</h3>
+                <p class="tool-desc">모니터를 오래 응시해 눈 피로(Fatigue)와 긴장이 높을 때, 6m 이상 먼 곳을 바라보며 4초 들이마시기·멈추기·내쉬기·멈추기를 4회 반복합니다.</p>
+                <div class="breath-status-box">
+                  <strong id="breathPhaseText">준비 완료 — 시작을 누르면 호흡 리듬이 안내됩니다</strong>
+                  <span id="breathCycleText">사이클 0 / 4</span>
+                </div>
+                <button class="btn btn-primary btn-sm" id="breathToggleBtn" type="button" style="margin-top:12px;">▶ 60초 호흡 시작</button>
+              </div>
+              <div class="breath-canvas-wrap">
+                <canvas id="breathCanvas" width="260" height="200"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- 도구 3: 마이크로 태스크 분해기 -->
+          <div class="tool-pane" id="tool-split">
+            <h3 class="tool-title">마이크로 태스크 분해기 (인지 부하 경감)</h3>
+            <p class="tool-desc">에러나 큰 과제 앞에서 막막해질 때, 현재 막힌 작업을 입력하면 5분 안에 착수할 수 있는 3개의 아주 작은 행동으로 쪼개 드립니다.</p>
+            <div class="input-row">
+              <input type="text" id="taskBlockInput" class="text-input" placeholder="예: 웹캠 MediaPipe 연동할 때 CORS 오류가 나고 캔버스가 안 그려져요" />
+              <button class="btn btn-primary btn-sm" id="splitTaskBtn" type="button">3단계로 분해</button>
+            </div>
+            <div class="micro-task-list" id="splitTaskResult">
+              <div class="empty-hint">막힌 문제를 입력하고 <strong>3단계로 분해</strong>를 누르면 실행 가능한 체크리스트가 생성됩니다.</div>
+            </div>
+          </div>
+
+          <!-- 도구 4: 정서 적응형 휴식 처방 -->
+          <div class="tool-pane" id="tool-pomodoro">
+            <div class="tool-split">
+              <div>
+                <h3 class="tool-title">정서 적응형 마이크로 휴식 처방</h3>
+                <p class="tool-desc" id="breakRecText">현재 피로도와 정서 좌표를 바탕으로 가장 적절한 짧은 휴식 시간을 제안합니다.</p>
+                <div class="toolbar-row" style="margin-top:12px;">
+                  <button class="btn btn-primary btn-sm" id="breakToggleBtn" type="button">▶ 3분 휴식 시작</button>
+                  <button class="btn btn-ghost btn-sm" id="breakCompleteBtn" type="button">✓ 휴식 완료 기록</button>
+                </div>
+              </div>
+              <div class="break-timer-box">
+                <div class="break-clock" id="breakTimerDisplay">03:00</div>
+                <span class="panel-sub">화면에서 눈을 떼고 어깨를 가볍게 풀어 주세요</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 하단: Affective Loop 시계열 감정 변화 리포트 -->
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Affective Loop 시계열 감정 변화 (Emotion Timeline)</h2>
+              <p class="panel-sub">세션 시작부터 불일치 감지·회복 도구 실행 전후의 Valence 및 Arousal 변화 추이를 추적합니다.</p>
+            </div>
+            <div class="toolbar-row">
+              <button class="btn btn-ghost btn-sm" id="exportCsvBtn" type="button">⬇ CSV 로그 내보내기</button>
+              <button class="btn btn-ghost btn-sm" id="resetTimelineBtn" type="button">초기화</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span>초기 / 개입 전 Valence</span>
+              <strong id="kpiBeforeV">-</strong>
+            </div>
+            <div class="kpi-card">
+              <span>현재 / 개입 후 Valence</span>
+              <strong id="kpiAfterV">+0.20</strong>
+            </div>
+            <div class="kpi-card highlight">
+              <span>정서 회복 변화량 (ΔV)</span>
+              <strong id="kpiDeltaV">0.00</strong>
+            </div>
+            <div class="kpi-card">
+              <span>각성도 변화 (ΔA)</span>
+              <strong id="kpiDeltaA">0.00</strong>
+            </div>
+            <div class="kpi-card">
+              <span>개입·도구 마커</span>
+              <strong id="kpiEventCount">0건</strong>
+            </div>
+          </div>
+
+          <div class="timeline-wrap">
+            <canvas id="timelineCanvas" height="115"></canvas>
+          </div>
+          <div class="event-log-strip" id="eventLogStrip">
+            <span class="empty-hint">불일치 감지나 회복 도구 실행 이벤트가 발생하면 타임라인 마커와 함께 여기에 기록됩니다.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 하단 윤리 고지 푸터 -->
+      <footer class="app-footer">
+        <span>FlowMate · 감성컴퓨팅 기말 프로젝트 · 모든 얼굴 영상은 브라우저(On-Device)에서만 처리되며 외부로 전송되지 않습니다.</span>
+        <span>※ 본 웹앱은 학습 정서 보조 도구이며 의학적·임상적 상담을 대체하지 않습니다.</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ===== 4. 우측 슬라이드 XAI 프롬프트 & 투명성 인스펙터 서랍 ===== -->
+  <div class="drawer-backdrop" id="xaiBackdrop"></div>
+  <aside class="xai-drawer" id="xaiDrawer" aria-label="XAI 투명성 및 동적 프롬프트 인스펙터">
+    <div class="drawer-head">
+      <div>
+        <strong style="font-size:16px;">XAI 투명성 인스펙터</strong>
+        <div class="panel-sub">실시간 감정 변수 주입 및 판단 근거 확인</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="closeXaiBtn" type="button">✕ 닫기</button>
+    </div>
+
+    <div class="xai-block">
+      <div class="xai-title">1. 최근 AI 판단 근거 (Explainability)</div>
+      <p class="xai-insight" id="xaiLastInsight">아직 AI 개입이 실행되지 않았습니다. 대화를 시작하거나 표정 변화를 감지하면 근거가 표시됩니다.</p>
+      <button class="btn btn-ghost btn-sm" id="resetUiAdaptBtn" type="button" style="margin-top:8px;">↺ UI 자동 적응 원래대로 되돌리기</button>
+    </div>
+
+    <div class="xai-block">
+      <div class="xai-title">2. 실시간 주입 감정 컨텍스트 (JSON)</div>
+      <pre class="code-box" id="xaiContextJson">{
+  "status": "1단계 UI 뼈대 준비 완료 (2~3단계에서 실시간 연결)"
+}</pre>
+    </div>
+
+    <div class="xai-block">
+      <div class="xai-title">3. 동적 System Prompt 템플릿</div>
+      <pre class="code-box" id="xaiPromptPreview">[ROLE] FlowMate 학습·코딩 번아웃 케어 AI
+[REAL-TIME CONTEXT] 3단계 연동 시 자동 갱신됩니다.</pre>
+    </div>
+  </aside>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
